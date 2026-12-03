@@ -553,9 +553,14 @@ function View.render_damage(draw_api, imgui_api, settings, damage, status, previ
         draw_api.filled_rect(x, y, width, height, background)
         text(draw_api, View.damage_timer(combat_elapsed),
             x + 12 * scale, y + 9 * scale, colors.text)
+        local synchronized = false
+        for _, row in ipairs(rows) do
+            if row.damage_available ~= false and not row.estimated
+                and damage.players[row.id].quest_elapsed ~= nil then synchronized = true end
+        end
         local state = translate(settings, preview and "DEMO"
             or (not damage.session and "SIN MISION"
-                or (damage.active and "DPS / COMB." or "ULTIMA CAZA")))
+                or (damage.active and (synchronized and "DPS / MISION" or "DPS / COMB.") or "ULTIMA CAZA")))
         local faints = damage.faints
         local faint_text = faints and (tostring(faints.count) .. "/"
             .. (faints.limit > 0 and tostring(faints.limit) or "--")) or "--/--"
@@ -590,7 +595,8 @@ function View.render_damage(draw_api, imgui_api, settings, damage, status, previ
             draw_api.filled_rect(x, ry, 3 * scale, 57 * scale,
                 (alpha << 24) | (color & 0xFFFFFF))
             text(draw_api, tostring(index), x + 12 * scale, ry + 18 * scale, color)
-            local label = translate(settings, row.is_support and "[APOYO] " or (row.is_self and "[TU] " or "")) .. row.name
+            local label = translate(settings, row.is_support and "[APOYO] " or (row.is_self and "[TU] " or ""))
+                .. row.name .. (row.estimated and " ~" or "")
             text(draw_api, fitted(label, width - 236 * scale),
                 x + 38 * scale, ry + 7 * scale, colors.text)
             text(draw_api, fitted(row.elapsed and View.damage_timer(row.elapsed) or "--",

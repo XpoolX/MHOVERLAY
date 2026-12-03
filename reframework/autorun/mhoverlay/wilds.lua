@@ -1,6 +1,6 @@
 local Wilds = {}
 Wilds.__index = Wilds
-Wilds.version = "1.0"
+Wilds.version = "1.0.1"
 
 local Model = require("mhoverlay/model")
 local Portraits = require("mhoverlay/portraits")
@@ -728,9 +728,7 @@ function Wilds:poll_obstruction()
     end
 end
 
--- After a quest, activities and the quest DPS summary wait until the hunter is
--- back in a village/hub (HunterCharacter.IsInLifeArea) instead of covering the
--- in-game quest result screens.
+-- Activities wait for the village; DPS stays visible during the return countdown.
 function Wilds:poll_return()
     if not self.settings.enabled then
         self.awaiting_village = false
@@ -822,8 +820,9 @@ end
 
 function Wilds:retain_damage_result()
     if not self.damage.session then return end
+    if self.damage.session:sub(1, 6) == "quest:" then self:read_final_quest_damage() end
     if self.awaiting_village and self.damage.session:sub(1, 6) == "quest:" then
-        self.damage_visible = false
+        self.damage_visible = true
         self.damage_mode = "result"
         return
     end
@@ -838,6 +837,32 @@ function Wilds:retain_damage_result()
         self.damage_visible = now < self.damage_result_until
         if self.damage_visible then self.damage_mode = "result" end
     end)
+end
+
+function Wilds:read_quest_damage(param, context, is_self)
+    -- AWARD_05 is the game's shared quest damage total, not a local hit effect.
+    local awards, value
+    if is_self then
+        awards = get(param, "get_QuestAwardInfo")
+        if not awards then error("QuestAwardInfo no disponible", 0) end
+        integer(awards:get_size(), "Numero de premios", 5, 128)
+        value = awards:get_element(4)
+    else
+        awards = get(param, "get_SharedQuestAwardInfo")
+        if not awards then error("SharedQuestAwardInfo no disponible", 0) end
+        local count = integer(call(awards, "GetLength(System.Int32)", 0),
+            "Filas de premios compartidos", 1, 16)
+        integer(call(awards, "GetLength(System.Int32)", 1), "Columnas de premios", 5, 128)
+        local index = integer(get(context, "get_StableQuestMemberIndex"),
+            "StableQuestMemberIndex", 0, count - 1)
+        value = call(awards, "GetValue(System.Int32,System.Int32)", index, 4)
+    end
+    if not value then error("Premio de dano de mision no disponible", 0) end
+    local amount = get(value, "get_Float")
+    if not Model.is_finite(amount) or amount < 0 then
+        error("Dano sincronizado de mision no valido", 0)
+    end
+    return amount
 end
 
 function Wilds:read_quest_faints(director)
@@ -1364,6 +1389,33 @@ function Wilds:read_supports()
     return { roster = roster, owners = owners }
 end
 
+function Wilds:read_final_quest_damage()
+    self:optional("totales_finales_dps", function()
+        local mission = self.sdk.get_managed_singleton("app.MissionManager")
+        local director = mission and get(mission, "get_QuestDirector")
+        local param = director and get(director, "get_Param")
+        if not param or "quest:" .. tostring(param:get_address()) ~= self.damage.session then return end
+        local manager = self.sdk.get_managed_singleton("app.PlayerManager")
+        if not manager then return end
+        local function update(info)
+            local character = info and get(info, "get_Character")
+            local holder = info and get(info, "get_ContextHolder")
+            local context = holder and get(holder, "get_Pl")
+            local owner = character and get(character, "get_GameObject")
+            if not context or not owner then return end
+            local id = tostring(owner:get_address()) .. ":" .. tostring(get(context, "get_PlayerName"))
+            local entry = self.damage.players[id]
+            if not entry or not entry.present or entry.quest_elapsed == nil then return end
+            local amount = self:optional("dano_mision_" .. id, function()
+                return self:read_quest_damage(param, context, entry.is_self)
+            end)
+            if amount ~= nil then self.damage:set_total(entry, amount, entry.quest_elapsed) end
+        end
+        update(call(manager, "getMasterPlayer"))
+        party_members(call(manager, "getQuestMembers"), update)
+    end)
+end
+
 function Wilds:poll_damage()
     if not self.damage then return end
     for key, pending in pairs(self.damage_pending) do
@@ -1395,9 +1447,14 @@ function Wilds:poll_damage()
     end)
     if self.feature_failures.actividad then return end
     if activity and activity.mode == "unavailable" then return end
+    if activity and activity.mode == "battle" and self.awaiting_village
+        and self.damage.session and self.damage.session:sub(1, 6) == "quest:" then
+        activity = nil
+    end
     if not activity then
         if self.feature_failures.combate then return end
         if self.damage.active and self.damage.session:sub(1, 6) == "quest:" then
+            self:read_final_quest_damage()
             self:read_quest_faints()
         end
         self.damage:update(nil)
@@ -1413,11 +1470,11 @@ function Wilds:poll_damage()
     self.damage_mode = activity.mode
     if not self.damage_ready or self.feature_failures.dps then return end
     self:optional("dps", function()
-        local session, elapsed, director
+        local session, elapsed, director, param
         if activity.mode == "quest" then
             director = get(activity.manager, "get_QuestDirector")
             if not director then error("Mision activa sin QuestDirector", 0) end
-            local param = get(director, "get_Param")
+            param = get(director, "get_Param")
             if not param then error("Mision activa sin QuestFlowParam", 0) end
             local address = param:get_address()
             if address == nil or address == 0 then error("QuestFlowParam sin direccion valida", 0) end
@@ -1438,7 +1495,7 @@ function Wilds:poll_damage()
             self.damage_pending = {}
             self.unassigned_hits = 0
         end
-        local players, roster = {}, {}
+        local players, roster, totals = {}, {}, {}
         local player_manager = activity.player_manager
             or self.sdk.get_managed_singleton("app.PlayerManager")
         if not player_manager then error("Falta app.PlayerManager", 0) end
@@ -1457,7 +1514,14 @@ function Wilds:poll_damage()
             local name = get(context, "get_PlayerName")
             local player = { id = tostring(address) .. ":" .. tostring(name), name = name,
                 is_self = boolean(get(character, "get_IsMaster"), "IsMaster") }
-            player.in_combat = self:player_combat(character, player.id)
+            if param then
+                totals[player.id] = self:optional("dano_mision_" .. player.id, function()
+                    return self:read_quest_damage(param, context, player.is_self)
+                end)
+            end
+            if totals[player.id] == nil then
+                player.in_combat = self:player_combat(character, player.id)
+            end
             roster[player.id] = player
             players[tostring(address)] = player
         end
@@ -1474,6 +1538,15 @@ function Wilds:poll_damage()
             end
         end
         self.damage:sync(roster)
+        for id, player in pairs(roster) do
+            local entry = self.damage.players[id]
+            if totals[id] ~= nil then
+                self.damage:set_total(player, totals[id], math.max(elapsed, entry.quest_elapsed or 0))
+            elseif param then
+                entry.estimated = entry.quest_elapsed == nil
+                if entry.quest_elapsed ~= nil then entry.damage_available = false end
+            end
+        end
         for key, pending in pairs(self.damage_pending) do
             local player = roster[pending.player.id]
             if not player or player.damage_available == false then
@@ -1495,6 +1568,8 @@ function Wilds:capture_damage(hit)
         self.unassigned_hits = self.unassigned_hits + 1
         return
     end
+    local entry = self.damage.players[player.id]
+    if entry and entry.quest_elapsed ~= nil then return end
     local target = hit_enemy(self, hit)
     if not target then return end
     local count = 0

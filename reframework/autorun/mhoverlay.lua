@@ -12,7 +12,7 @@ local Damage = require("mhoverlay/damage")
 local Layouts = require("mhoverlay/layouts")
 local Locale = require("mhoverlay/locale")
 
-local version = "1.0"
+local version = "1.0.1"
 local model = Model.new()
 local damage = Damage.new()
 local errors = {}
@@ -486,6 +486,7 @@ re.on_draw_ui(function()
                 "No incluye melodias, comida, habilidades ni estados negativos.",
                 "DPS: incluye cazadores y apoyos identificados, no palico ni entorno.",
                 "El resumen de la ultima caza dura 2 minutos al volver al poblado.",
+                "DPS de mision: dano sincronizado / tiempo de mision. ~ = impactos locales, no comparables.",
                 "Actividades: espacios ocupados y raciones pendientes; no inventario.",
             }) do ui.text(key) end
             ui.tree_pop()

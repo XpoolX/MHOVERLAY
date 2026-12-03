@@ -196,6 +196,8 @@ local english = {
     ["Esperando impactos de cazadores"] = "Waiting for hunter hits",
     ["SIN MISION"] = "NO QUEST",
     ["DPS / COMB."] = "DPS / COMBAT",
+    ["DPS / MISION"] = "DPS / QUEST",
+    ["DPS de mision: dano sincronizado / tiempo de mision. ~ = impactos locales, no comparables."] = "Quest DPS: synced damage / quest time. ~ = locally observed hits, not comparable.",
     ["ULTIMA CAZA"] = "LAST HUNT",
     ["[APOYO] "] = "[SUPPORT] ",
     ["[TU] "] = "[YOU] ",

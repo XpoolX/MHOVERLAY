@@ -1767,11 +1767,11 @@ test("damage sorting is deterministic and percentages include departed players",
     equal(rows[2].dps, 5)
 end)
 
-local function damage_fixture()
+local function damage_fixture(idle)
     local source, model, settings, _, hooks, reports, types = fixture()
     local f = { source = source, model = model, settings = settings,
         hooks = hooks, reports = reports, types = types,
-        playing = true, started = 1000, time = 100, boss = true, dead = false,
+        playing = not idle, started = 1000, time = 100, boss = true, dead = false,
         faint_limit = 3 }
     local inactive_methods = {
         get_IsDashJuice_On = function() return false end,
@@ -1817,7 +1817,12 @@ local function damage_fixture()
                 if f.member_indices then return f.member_indices[index + 1] end
                 return index
             end,
-            get_PlayerName = function() return f.same_name and "Same hunter" or name end,
+            get_StableQuestMemberIndex = function()
+                return f.quest_indices and f.quest_indices[index + 1] or index
+            end,
+            get_PlayerName = function()
+                return f.same_name and "Same hunter" or (f.names and f.names[index + 1] or name)
+            end,
         })
         local holder = object("app.cHunterContextHolder", {}, {
             get_Pl = function() return context end,
@@ -1914,7 +1919,10 @@ local function damage_fixture()
         end,
     })
     f.param_address = 12345
-    local param = object("app.cQuestFlowParam", {}, {})
+    local param = object("app.cQuestFlowParam", {}, {
+        get_QuestAwardInfo = function() return f.local_awards end,
+        get_SharedQuestAwardInfo = function() return f.shared_awards end,
+    })
     param.get_address = function() return f.param_address end
     f.faint_fields = { v = 0, m = 7 }
     local encoded_faints = object("ace.Mandrake", f.faint_fields, {})
@@ -1997,6 +2005,120 @@ local function damage_fixture()
     f:poll()
     return f
 end
+
+local function install_quest_damage(f, totals)
+    f.local_awards = array({
+        false, false, false, false,
+        object("ace.UnionValue", {}, { get_Float = function() return totals.local_total end }),
+    })
+    f.shared_awards = object("ace.UnionValue[,]", {}, {
+        ["GetLength(System.Int32)"] = function(_, dimension)
+            return dimension == 0 and 4 or 30
+        end,
+        ["GetValue(System.Int32,System.Int32)"] = function(_, member, award)
+            equal(award, 4)
+            return object("ace.UnionValue", {}, {
+                get_Float = function() return totals[member] end,
+            })
+        end,
+    })
+    f.source:retry_features()
+end
+
+test("quest totals and DPS agree across clients despite opposite local combat states and missing hit effects", function()
+    local a, b = damage_fixture(), damage_fixture()
+    a.names, b.names = { "Alice", "Bob" }, { "Bob", "Alice" }
+    a.quest_indices, b.quest_indices = { 2, 0 }, { 0, 2 }
+    a.combat_states, b.combat_states = { true, false }, { false, true }
+    install_quest_damage(a, { local_total = 1000, [0] = 600 })
+    install_quest_damage(b, { local_total = 600, [2] = 1000 })
+    for _, f in ipairs({ a, b }) do
+        f:poll()
+        f:stock(); f:mark()
+        f.time = 120
+        f:poll()
+        equal(f.damage.hits, 0)
+        local rows, total = f.damage:rows()
+        equal(total, 1600)
+        equal(rows[1].name, "Alice")
+        equal(rows[1].damage, 1000)
+        equal(rows[1].dps, 1000 / 120)
+        equal(rows[2].name, "Bob")
+        equal(rows[2].dps, 5)
+        equal(rows[1].elapsed, 120)
+        equal(rows[1].estimated, false)
+        equal(rows[1].share, 0.625)
+        equal(f.reports.dps, nil)
+    end
+end)
+
+test("synchronized totals replace observed damage, accept genuine zero and never double count hooks", function()
+    local f = damage_fixture()
+    f:stock(); f:mark()
+    local totals = { local_total = 0, [1] = 50 }
+    install_quest_damage(f, totals)
+    f:poll()
+    equal(select(2, f.damage:rows()), 50)
+    f:stock(); f:mark()
+    equal(select(2, f.damage:rows()), 50)
+    totals.local_total, totals[1] = 500, 300
+    f.time = 110
+    f:poll()
+    equal(select(2, f.damage:rows()), 800)
+    totals.local_total, f.time = 490, 109
+    f:poll()
+    equal(select(2, f.damage:rows()), 800)
+    for _, row in ipairs(f.damage:rows()) do equal(row.elapsed, 110) end
+    local draw_api, imgui_api, _, texts = render_fixture()
+    View.render_damage(draw_api, imgui_api, f.settings, f.damage)
+    assert(table.concat(texts, "\n"):find("DPS / MISION", 1, true))
+    totals.local_total = 600
+    f.playing = false
+    f:poll()
+    equal(f.source.damage_mode, "result")
+    equal(select(2, f.damage:rows()), 900)
+    totals[1] = 375
+    f.source.awaiting_village = true
+    f.time = 200
+    f:poll()
+    equal(select(2, f.damage:rows()), 975)
+    equal(f.damage:rows()[1].elapsed, 110)
+    equal(f.damage.active, false)
+end)
+
+test("invalid synchronized data never becomes a zero and cannot disable other hunter totals", function()
+    local f = damage_fixture()
+    local totals = { local_total = 1000, [1] = 600 }
+    install_quest_damage(f, totals)
+    f:poll()
+    f.quest_indices = { 0, -1 }
+    f:poll()
+    equal(f.source.feature_failures.dps, nil)
+    local rows, total = f.damage:rows()
+    equal(total, 1000)
+    equal(rows[2].damage_available, false)
+    equal(rows[2].dps, nil)
+    assert(f.reports["dano_mision_2000:Cazador remoto"]:find("StableQuestMemberIndex", 1, true))
+    f.quest_indices = nil
+    totals[1] = math.huge
+    f.source:retry_features()
+    f:poll()
+    assert(f.reports["dano_mision_2000:Cazador remoto"]:find("Dano sincronizado", 1, true))
+    totals[1] = 700
+    f.source:retry_features()
+    f:poll()
+    equal(select(2, f.damage:rows()), 1700)
+end)
+
+test("unavailable quest counters explicitly mark observed fallback as not comparable", function()
+    local f = damage_fixture()
+    f:stock(); f:mark()
+    equal(f.damage:rows()[1].estimated, true)
+    assert(f.reports["dano_mision_1000:Tu cazador"])
+    local draw_api, imgui_api, _, texts = render_fixture()
+    View.render_damage(draw_api, imgui_api, f.settings, f.damage)
+    assert(table.concat(texts, "\n"):find("Tu cazador ~", 1, true))
+end)
 
 test("DPS reads combat independently for remote hunters and keeps damage when an individual timer fails", function()
     local f = damage_fixture()
@@ -2888,7 +3010,8 @@ test("DPS config migrates placement without resetting existing orientation and v
 end)
 
 local function activities_fixture()
-    local f = damage_fixture()
+    local f = damage_fixture(true)
+    install_quest_damage(f, { local_total = 0, [1] = 0 })
     f.playing, f.opened, f.in_port, f.days = false, true, true, 2
     f.rations, f.capacity = 7, 10
     f.collectors = {
@@ -3136,7 +3259,7 @@ test("autorun replaces stale owned modules before loading and reports the active
         assert(package.loaded[key] ~= value, key)
         equal(package.loaded[key].stale, nil)
     end
-    assert(table.concat(messages, "\n"):find("Version: 1.0 | lector: 1.0", 1, true))
+    assert(table.concat(messages, "\n"):find("Version: 1.0.1 | lector: 1.0.1", 1, true))
 end)
 
 test("layouts validate every stored key and reject malformed or excessive profiles", function()
@@ -3570,7 +3693,7 @@ test("finished DPS remains frozen for exactly 120 application seconds and cannot
     equal(f.source.damage_visible, false)
 end)
 
-test("quest DPS result waits through the field summary and starts its 120 seconds back in the village", function()
+test("quest DPS result stays visible through the field summary and starts its 120 seconds back in the village", function()
     local f = damage_fixture()
     f.source:poll_return()
     equal(f.source.awaiting_village, true)
@@ -3581,13 +3704,17 @@ test("quest DPS result waits through the field summary and starts its 120 second
     f.source:poll_return()
     f:poll()
     equal(f.source.awaiting_village, true)
-    equal(f.source.damage_visible, false)
+    equal(f.source.damage_visible, true)
     equal(f.source.damage_result_until, nil)
     equal(f.damage.active, false)
     local _, total = f.damage:rows()
+    f.combat = true
     f.uptime = 2500
     f:poll()
-    equal(f.source.damage_visible, false)
+    equal(f.source.damage_visible, true)
+    equal(f.source.damage_mode, "result")
+    equal(select(2, f.damage:rows()), total)
+    f.combat = false
     f.village = true
     f.source:poll_return()
     equal(f.source.awaiting_village, false)
@@ -6538,7 +6665,7 @@ test("monster controls are nested and every section exposes and persists an inde
         { "Mision - Escala (%)", "mission_size", "Vista previa de mision" },
         { "Stats - Escala (%)", "stats_size", "Estadisticas del cazador" },
     }) do
-        equal(options.controls[spec[1]], "MHOverlay 1.0 - Wilds/" .. spec[3])
+        equal(options.controls[spec[1]], "MHOverlay 1.0.1 - Wilds/" .. spec[3])
         options.slider_label, options.slider_value = spec[1], 75
         callbacks.ui()
         callbacks.save()
@@ -6672,7 +6799,7 @@ test("release menu has English controls and collapsible diagnostics without expe
     options.closed_tree, options.controls = nil, {}
     callbacks.ui()
     assert(options.controls["Update every N frames"]:find("/Advanced diagnostics", 1, true))
-    assert(table.concat(messages):find("Version: 1.0 | reader: 1.0", 1, true))
+    assert(table.concat(messages):find("Version: 1.0.1 | reader: 1.0.1", 1, true))
 end)
 
 test("language selector applies immediately persists and never resets user geometry or live values", function()

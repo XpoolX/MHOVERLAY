@@ -1,9 +1,10 @@
-# MHOverlay 1.0
+# MHOverlay 1.0.1
 
 **An in-game Monster Hunter Wilds overlay with monster HP, damage/DPS, consumable
 buffs, live hunter stats, and customizable panels.**
 
-[Download the latest release](https://github.com/XpoolX/MHOVERLAY/releases/latest)
+[Download the DPS test release](https://github.com/XpoolX/MHOVERLAY/releases/tag/v1.0.1)
+| [Latest stable release](https://github.com/XpoolX/MHOVERLAY/releases/latest)
 | [Report an issue](https://github.com/XpoolX/MHOVERLAY/issues)
 
 MHOverlay draws **inside the game** using REFramework's built-in Lua drawing
@@ -29,7 +30,7 @@ character's attack, defense, buffs, or damage.
 1. Install a **REFramework build compatible with your version of Monster Hunter
    Wilds**. Confirm that its menu opens before installing MHOverlay.
 2. Close the game.
-3. Extract `MHOverlay-1.0.zip` and copy the included `reframework` folder into the
+3. Extract the release ZIP and copy the included `reframework` folder into the
    game installation directory, alongside `MonsterHunterWilds.exe`.
 4. Confirm the following files are present:
 
@@ -54,7 +55,7 @@ character's attack, defense, buffs, or damage.
    ```
 
 5. Launch the game and open **REFramework > Script Generated UI >
-   MHOverlay 1.0 - Wilds**.
+   MHOverlay 1.0.1 - Wilds**.
 6. Choose your language, enable the panels you want, and adjust their positions,
    widths, scales, and background opacity. Select **Save settings**.
 7. Optionally use **Preview and help > DEMO preview** to arrange the HUD.
@@ -88,8 +89,8 @@ other mods' files.
 - Automatically saved/restored layouts per game resolution.
 - Hiding during supported loading screens, maps, full-screen menus, and NPC
   interactions. The quest-list preview is shown when appropriate.
-- The last-hunt damage summary remains for two minutes after returning to the
-  village; new activity resets it.
+- The last-hunt damage summary stays visible during the return countdown and
+  for two minutes after returning to the village; a new quest resets it.
 - Icon legends, opt-in demo preview, and collapsible advanced diagnostics.
 
 ### Reading the stat strip
@@ -132,9 +133,22 @@ not every feature or SDK field has been verified in-game. Version 1.0 is a
 packaged release, not a guarantee of compatibility with every game update,
 REFramework build, or Wine configuration.
 
-The DPS meter does not recover hits from before it started. Remote hits and
-support-hunter identification depend on available game data. Palico and
-environmental damage are not included. Individual DPS uses observed combat time.
+Quest hunter damage uses the game's local/shared quest award totals, including
+damage recorded before the overlay started. Quest DPS divides that total by the
+common quest elapsed time, not each client's observed individual combat state.
+Remote totals can lag until the game sends its next update.
+After quest end the DPS clock freezes, but final synchronized damage packets
+can still update the retained totals while the same quest data is available.
+Resetting the overlay does not erase the game's quest totals: the next sample
+restores them while the same quest is active.
+
+If a quest total cannot be read, a warning is recorded in Diagnostics and `~`
+marks the locally observed fallback, which is **not comparable across clients**.
+Support hunters and expedition combat still use observed hits and individual
+combat time; those hits cannot be recovered retroactively. A synchronized row
+never adds hit-hook damage on top of the game total. Unsupported data does not
+silently become a synchronized zero. This change needs multiplayer in-game
+verification; it does not add a separate networking plugin.
 
 Wound labels such as `NORMAL`, `TEAR`, and `RAW` are internal SDK states, not
 guaranteed gameplay categories or counts of hits remaining. Completed part

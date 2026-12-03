@@ -92,10 +92,21 @@ function Damage:add(player, amount)
     nonnegative(amount, "Dano final")
     if not self.active or amount == 0 then return end
     local entry = self:player(player)
+    if entry.quest_elapsed ~= nil then return end
     nonnegative(entry.damage + amount, "Dano acumulado")
     entry.damage = entry.damage + amount
     entry.hits = entry.hits + 1
     self.hits = self.hits + 1
+end
+
+function Damage:set_total(player, amount, elapsed)
+    nonnegative(amount, "Dano sincronizado")
+    nonnegative(elapsed, "Tiempo de mision")
+    if not self.session then return end
+    local entry = self:player(player)
+    entry.damage = entry.quest_elapsed ~= nil and math.max(entry.damage, amount) or amount
+    entry.quest_elapsed = elapsed
+    entry.estimated = false
 end
 
 function Damage:rows()
@@ -112,10 +123,14 @@ function Damage:rows()
             id = player.id, name = player.name, is_self = player.is_self,
             is_support = player.is_support, damage_available = player.damage_available,
             damage = player.damage, hits = player.hits,
-            elapsed = player.timing_available and player.elapsed or nil,
+            estimated = player.estimated,
+            elapsed = player.quest_elapsed or (player.timing_available and player.elapsed or nil),
             in_combat = player.in_combat,
-            dps = player.damage_available and player.timing_available and player.elapsed > 0
-                and player.damage / player.elapsed or nil,
+            dps = player.damage_available and (
+                player.quest_elapsed ~= nil and player.quest_elapsed > 0
+                    and player.damage / player.quest_elapsed
+                or player.quest_elapsed == nil and player.timing_available and player.elapsed > 0
+                    and player.damage / player.elapsed) or nil,
             share = player.damage_available and total > 0 and player.damage / total or 0,
             ratio = player.damage_available and leader > 0 and player.damage / leader or 0,
         } end
