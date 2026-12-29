@@ -63,6 +63,7 @@ local defaults = {
     hide_on_map = true,
     hide_on_dialogue = true,
     hide_on_loading = true,
+    hide_on_start_menu = true,
     auto_layout = true,
     show_mission_preview = true,
     mission_x = 1120,

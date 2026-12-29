@@ -3279,7 +3279,7 @@ test("autorun replaces stale owned modules before loading and reports the active
         assert(package.loaded[key] ~= value, key)
         equal(package.loaded[key].stale, nil)
     end
-    assert(table.concat(messages, "\n"):find("Version: 1.0.3 | lector: 1.0.3", 1, true))
+    assert(table.concat(messages, "\n"):find("Version: 1.0.4 | lector: 1.0.4", 1, true))
 end)
 
 test("layouts validate every stored key and reject malformed or excessive profiles", function()
@@ -4839,7 +4839,8 @@ local function obstruction_fixture()
     local controller = object("via.gui.GUIController", {}, { get_Component = function() return component end })
     local front = object("app.GUI060000", {}, { get_GUIController = function() return controller end })
     local map = object("app.cGUIMapController", {}, { get_GUIFront = function() return front end })
-    f.gui_manager = object("app.GUIManager", {}, {
+    local gui_definition
+    f.gui_manager, gui_definition = object("app.GUIManager", {}, {
         get_JanctionLoadingController = function()
             if not f.no_loading_controller then return loading end
         end,
@@ -4854,6 +4855,26 @@ local function obstruction_fixture()
             return f.facility == flag
         end,
     })
+    local start_menu_id = 30000
+    f.types["app.GUIID.ID"] = { get_field = function(_, name)
+        if name == "UI030000" and not f.start_id_missing then
+            return { get_data = function() return start_menu_id end }
+        end
+    end }
+    function gui_definition:get_parent_type()
+        return { get_full_name = function() return "ace.GUIManagerBase" end,
+            get_method = function(_, name)
+                if name == "isVisibleGUI(app.GUIID.ID)" and not f.start_method_missing then
+                    return { call = function(_, instance, id)
+                        equal(instance, f.gui_manager)
+                        equal(id, start_menu_id)
+                        if f.start_error then error("Start menu unavailable") end
+                        if f.start_invalid then return 1 end
+                        return f.start_open == true
+                    end }
+                end
+            end }
+    end
     f.subtitle_fields = { _SubtitlesCategory = 6 }
     local subtitles_gui = object("app.GUI020400", f.subtitle_fields, {})
     local subtitles = object("app.cDialogueSubtitleManager", {}, {
@@ -4898,6 +4919,7 @@ test("map, full-screen menus and real conversations hide every overlay only whil
         { "scene_loading", true, "Carga de escena", 0 },
         { "travel_loading", true, "Carga de escena", 0 },
         { "map_open", true, "Mapa abierto", 0 }, { "full_screen", true, "Menu a pantalla completa", 0 },
+        { "start_open", true, "Menu Start", 0 },
         { "choice", true, "Conversacion", 45 }, { "npc_menu", true, "Menu de NPC/instalacion", 45 },
         { "facility", false, "Menu de NPC/instalacion", 45 },
         { "facility", true, "Menu de NPC/instalacion", 45 },
@@ -4937,6 +4959,58 @@ test("map, full-screen menus and real conversations hide every overlay only whil
     callbacks.save()
     equal(#saves, 0)
     for _, message in ipairs(messages) do assert(not message:find("ocultar_", 1, true), message) end
+end)
+
+test("start menu hides quest preview and keeps collecting data; its setting is independent", function()
+    local f = obstruction_fixture()
+    f.source.mission_preview = {}
+    f.full_screen, f.start_open = true, true
+    f.source:poll_obstruction()
+    equal(f.source.obstruction, "Menu Start")
+    f.start_open = false
+    f.source:poll_obstruction()
+    equal(f.source.obstruction, "Vista previa de mision")
+
+    f.source.mission_preview, f.full_screen = nil, false
+    local callbacks, _, _, saves, texts, options = bootstrap({ activities_fixture = f })
+    f.start_open = true
+    callbacks.frame()
+    equal(table.concat(texts), "")
+    local reads = f.rations_reads or 0
+    f.rations = 9
+    for _ = 1, f.settings.sample_frames + 1 do callbacks.frame() end
+    assert((f.rations_reads or 0) > reads)
+    f.start_open = false
+    callbacks.frame()
+    assert(table.concat(texts):find("ACTIVIDADES DEL POBLADO", 1, true))
+    assert(table.concat(texts):find("9/10", 1, true))
+    f.start_open = true
+    options.click = "Ocultar con el menu Start"
+    callbacks.ui()
+    options.click = nil
+    for index = #texts, 1, -1 do texts[index] = nil end
+    callbacks.frame()
+    assert(table.concat(texts):find("ACTIVIDADES DEL POBLADO", 1, true))
+    callbacks.save()
+    equal(saves[1].config.hide_on_start_menu, false)
+    equal(saves[1].config.hide_on_map, true)
+end)
+
+test("start menu detector failure is reported once and does not disable other obstructions", function()
+    for _, failure in ipairs({ "start_error", "start_invalid", "start_id_missing", "start_method_missing" }) do
+        local f = obstruction_fixture()
+        local reports = {}
+        f.source.report = function(category) reports[#reports + 1] = category end
+        f[failure], f.map_open = true, true
+        f.source:poll_obstruction()
+        f.source:poll_obstruction()
+        equal(f.source.obstruction, "Mapa abierto")
+        equal(#reports, 1)
+        equal(reports[1], "ocultar_menu_start")
+        f.map_open = false
+        f.source:poll_obstruction()
+        equal(f.source.obstruction, nil)
+    end
 end)
 
 test("full-screen mission list allows its preview but map and unrelated menus still hide it", function()
@@ -6685,7 +6759,7 @@ test("monster controls are nested and every section exposes and persists an inde
         { "Mision - Escala (%)", "mission_size", "Vista previa de mision" },
         { "Stats - Escala (%)", "stats_size", "Estadisticas del cazador" },
     }) do
-        equal(options.controls[spec[1]], "MHOverlay 1.0.3 - Wilds/" .. spec[3])
+        equal(options.controls[spec[1]], "MHOverlay 1.0.4 - Wilds/" .. spec[3])
         options.slider_label, options.slider_value = spec[1], 75
         callbacks.ui()
         callbacks.save()
@@ -6819,7 +6893,7 @@ test("release menu has English controls and collapsible diagnostics without expe
     options.closed_tree, options.controls = nil, {}
     callbacks.ui()
     assert(options.controls["Update every N frames"]:find("/Advanced diagnostics", 1, true))
-    assert(table.concat(messages):find("Version: 1.0.3 | reader: 1.0.3", 1, true))
+    assert(table.concat(messages):find("Version: 1.0.4 | reader: 1.0.4", 1, true))
 end)
 
 test("visible panel controls are grouped, independent and saved without changing layouts", function()
@@ -6834,7 +6908,7 @@ test("visible panel controls are grouped, independent and saved without changing
         { "Mostrar actividades fuera de mision", "show_activities" },
         { "Mostrar jugadores de la mision seleccionada", "show_mission_preview" },
     }) do
-        equal(options.controls[spec[1]], "MHOverlay 1.0.3 - Wilds/Paneles visibles")
+        equal(options.controls[spec[1]], "MHOverlay 1.0.4 - Wilds/Paneles visibles")
         options.click = spec[1]
         callbacks.ui()
         callbacks.save()

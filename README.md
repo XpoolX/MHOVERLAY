@@ -1,9 +1,9 @@
-# MHOverlay 1.0.3
+# MHOverlay 1.0.4
 
 **An in-game Monster Hunter Wilds overlay with monster HP, damage/DPS, consumable
 buffs, live hunter stats, and customizable panels.**
 
-[Download the test release](https://github.com/XpoolX/MHOVERLAY/releases/tag/v1.0.3)
+[Available releases](https://github.com/XpoolX/MHOVERLAY/releases)
 | [Latest stable release](https://github.com/XpoolX/MHOVERLAY/releases/latest)
 | [Report an issue](https://github.com/XpoolX/MHOVERLAY/issues)
 
@@ -55,7 +55,7 @@ character's attack, defense, buffs, or damage.
    ```
 
 5. Launch the game and open **REFramework > Script Generated UI >
-   MHOverlay 1.0.3 - Wilds**.
+   MHOverlay 1.0.4 - Wilds**.
 6. Choose your language, enable the panels you want, and adjust their positions,
    widths, scales, and background opacity. Select **Save settings**.
 7. Optionally use **Preview and help > DEMO preview** to arrange the HUD.
@@ -93,8 +93,9 @@ other mods' files.
   or off independently. Disabling the DPS meter clears its current local data.
 - Global scale, background opacity, compact layouts, and sampling frequency.
 - Automatically saved/restored layouts per game resolution.
-- Hiding during supported loading screens, maps, full-screen menus, and NPC
-  interactions. The quest-list preview is shown when appropriate.
+- Hiding during the Start menu, supported loading screens, maps, full-screen
+  menus, and NPC interactions. The quest-list preview is shown when appropriate.
+  The Start menu hides all panels without interrupting data collection.
 - The last-hunt damage summary stays visible during the return countdown and
   for two minutes after returning to the village; a new quest resets it.
 - Icon legends, opt-in demo preview, and collapsible advanced diagnostics.
@@ -220,7 +221,7 @@ adicionales. REFramework debe funcionar primero en tu instalacion de
 Wine/NotProton.
 
 Con el juego cerrado, extrae el ZIP y copia `reframework` junto a
-`MonsterHunterWilds.exe`. Entra en **Script Generated UI > MHOverlay 1.0.3 - Wilds**
+`MonsterHunterWilds.exe`. Entra en **Script Generated UI > MHOverlay 1.0.4 - Wilds**
 y selecciona **Language / Idioma > Espanol**. Ajusta cada panel y pulsa
 **Guardar ajustes**. Al actualizar, reemplaza el script y la carpeta de modulos,
 pero conserva `reframework/data`.

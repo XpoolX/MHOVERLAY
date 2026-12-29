@@ -12,7 +12,7 @@ local Damage = require("mhoverlay/damage")
 local Layouts = require("mhoverlay/layouts")
 local Locale = require("mhoverlay/locale")
 
-local version = "1.0.3"
+local version = "1.0.4"
 local model = Model.new()
 local damage = Damage.new()
 local errors = {}
@@ -367,6 +367,7 @@ re.on_draw_ui(function()
     slider("Opacidad del fondo (%)", "opacity", 0, 100)
     if ui.tree_node("Visibilidad") then
         checkbox("Ocultar con mapa y menus a pantalla completa", "hide_on_map")
+        checkbox("Ocultar con el menu Start", "hide_on_start_menu")
         checkbox("Ocultar en conversaciones y menus de NPC (forja, tienda...)", "hide_on_dialogue")
         checkbox("Ocultar durante pantallas de carga", "hide_on_loading")
         ui.tree_pop()

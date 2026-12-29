@@ -1,6 +1,6 @@
 local Wilds = {}
 Wilds.__index = Wilds
-Wilds.version = "1.0.3"
+Wilds.version = "1.0.4"
 
 local Model = require("mhoverlay/model")
 local Portraits = require("mhoverlay/portraits")
@@ -662,6 +662,28 @@ function Wilds:poll_obstruction()
         end)
         if scene or travel then
             self.obstruction = "Carga de escena"
+            return
+        end
+    end
+    if self.settings.hide_on_start_menu then
+        local start_menu = self:optional("ocultar_menu_start", function()
+            local gui = self.sdk.get_managed_singleton("app.GUIManager")
+            if not gui then return false end
+            if not self.start_menu_visibility then
+                local ids = self.sdk.find_type_definition("app.GUIID.ID")
+                if not ids then error("Falta app.GUIID.ID", 0) end
+                local entry = ids:get_field("UI030000")
+                if not entry then error("Falta GUIID.ID.UI030000", 0) end
+                local id = integer(entry:get_data(nil), "GUIID.ID.UI030000", 0, 2147483647)
+                local parent = gui:get_type_definition():get_parent_type()
+                if not parent then error("Falta el tipo base de GUIManager", 0) end
+                local method = required_method(parent, "isVisibleGUI(app.GUIID.ID)")
+                self.start_menu_id, self.start_menu_visibility = id, method
+            end
+            return boolean(self.start_menu_visibility:call(gui, self.start_menu_id), "Start menu visibility")
+        end)
+        if start_menu then
+            self.obstruction = "Menu Start"
             return
         end
     end
