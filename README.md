@@ -1,9 +1,9 @@
-# MHOverlay 1.0.2
+# MHOverlay 1.0.3
 
 **An in-game Monster Hunter Wilds overlay with monster HP, damage/DPS, consumable
 buffs, live hunter stats, and customizable panels.**
 
-[Download the DPS test release](https://github.com/XpoolX/MHOVERLAY/releases/tag/v1.0.2)
+[Download the test release](https://github.com/XpoolX/MHOVERLAY/releases/tag/v1.0.3)
 | [Latest stable release](https://github.com/XpoolX/MHOVERLAY/releases/latest)
 | [Report an issue](https://github.com/XpoolX/MHOVERLAY/issues)
 
@@ -55,7 +55,7 @@ character's attack, defense, buffs, or damage.
    ```
 
 5. Launch the game and open **REFramework > Script Generated UI >
-   MHOverlay 1.0.2 - Wilds**.
+   MHOverlay 1.0.3 - Wilds**.
 6. Choose your language, enable the panels you want, and adjust their positions,
    widths, scales, and background opacity. Select **Save settings**.
 7. Optionally use **Preview and help > DEMO preview** to arrange the HUD.
@@ -85,6 +85,9 @@ other mods' files.
 | Quest preview | Available players, hunter ranks, targets, faint limit, and time limit for the highlighted quest listing |
 
 - Independent visibility, position, width, and scale for each panel.
+- Position sliders use the current screen dimensions. Use the `- 1 px` and
+  `+ 1 px` buttons under each position slider for pixel-by-pixel adjustments.
+  Positions already saved beyond a smaller screen remain unchanged until edited.
 - Use **Visible panels / Paneles visibles** to turn monster cards (including the
   focused monster), damage/DPS, buffs, stats, activities, and quest preview on
   or off independently. Disabling the DPS meter clears its current local data.
@@ -217,7 +220,7 @@ adicionales. REFramework debe funcionar primero en tu instalacion de
 Wine/NotProton.
 
 Con el juego cerrado, extrae el ZIP y copia `reframework` junto a
-`MonsterHunterWilds.exe`. Entra en **Script Generated UI > MHOverlay 1.0.2 - Wilds**
+`MonsterHunterWilds.exe`. Entra en **Script Generated UI > MHOverlay 1.0.3 - Wilds**
 y selecciona **Language / Idioma > Espanol**. Ajusta cada panel y pulsa
 **Guardar ajustes**. Al actualizar, reemplaza el script y la carpeta de modulos,
 pero conserva `reframework/data`.
@@ -225,6 +228,8 @@ pero conserva `reframework/data`.
 En **Paneles visibles** puedes activar o desactivar cada ventana. Desactivar el
 medidor DPS borra sus datos locales actuales; los totales sincronizados del
 juego vuelven a leerse al activarlo durante la misma mision.
+Las barras de posicion se adaptan al tamano de la pantalla. Los botones
+`- 1 px` y `+ 1 px` permiten mover cada panel pixel a pixel.
 
 El menu agrupa monstruos, combate, buffs, estadisticas, actividades y vista previa
 de misiones. La ayuda y el diagnostico quedan plegados. El cambio de idioma es

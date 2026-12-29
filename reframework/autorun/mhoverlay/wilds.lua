@@ -1,6 +1,6 @@
 local Wilds = {}
 Wilds.__index = Wilds
-Wilds.version = "1.0.2"
+Wilds.version = "1.0.3"
 
 local Model = require("mhoverlay/model")
 local Portraits = require("mhoverlay/portraits")

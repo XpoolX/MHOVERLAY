@@ -3185,6 +3185,7 @@ local function bootstrap(options)
         equal(format, "%d")
         assert(current >= min and current <= max)
         if options.controls then options.controls[label] = table.concat(ui_path, "/") end
+        if options.slider_ranges then options.slider_ranges[label] = { min, max } end
         if options.slider_label == label then
             assert(options.slider_value >= min and options.slider_value <= max)
             return true, options.slider_value
@@ -3201,6 +3202,8 @@ local function bootstrap(options)
         return false, current
     end
     imgui_api.button = function(label) return options.click == label end
+    if not options.no_small_button then imgui_api.small_button = imgui_api.button end
+    imgui_api.same_line = function() end
     imgui_api.separator = function() end
     local env = setmetatable({
         fs = { glob = function(pattern)
@@ -3276,7 +3279,7 @@ test("autorun replaces stale owned modules before loading and reports the active
         assert(package.loaded[key] ~= value, key)
         equal(package.loaded[key].stale, nil)
     end
-    assert(table.concat(messages, "\n"):find("Version: 1.0.2 | lector: 1.0.2", 1, true))
+    assert(table.concat(messages, "\n"):find("Version: 1.0.3 | lector: 1.0.3", 1, true))
 end)
 
 test("layouts validate every stored key and reject malformed or excessive profiles", function()
@@ -6682,7 +6685,7 @@ test("monster controls are nested and every section exposes and persists an inde
         { "Mision - Escala (%)", "mission_size", "Vista previa de mision" },
         { "Stats - Escala (%)", "stats_size", "Estadisticas del cazador" },
     }) do
-        equal(options.controls[spec[1]], "MHOverlay 1.0.2 - Wilds/" .. spec[3])
+        equal(options.controls[spec[1]], "MHOverlay 1.0.3 - Wilds/" .. spec[3])
         options.slider_label, options.slider_value = spec[1], 75
         callbacks.ui()
         callbacks.save()
@@ -6816,7 +6819,7 @@ test("release menu has English controls and collapsible diagnostics without expe
     options.closed_tree, options.controls = nil, {}
     callbacks.ui()
     assert(options.controls["Update every N frames"]:find("/Advanced diagnostics", 1, true))
-    assert(table.concat(messages):find("Version: 1.0.2 | reader: 1.0.2", 1, true))
+    assert(table.concat(messages):find("Version: 1.0.3 | reader: 1.0.3", 1, true))
 end)
 
 test("visible panel controls are grouped, independent and saved without changing layouts", function()
@@ -6831,7 +6834,7 @@ test("visible panel controls are grouped, independent and saved without changing
         { "Mostrar actividades fuera de mision", "show_activities" },
         { "Mostrar jugadores de la mision seleccionada", "show_mission_preview" },
     }) do
-        equal(options.controls[spec[1]], "MHOverlay 1.0.2 - Wilds/Paneles visibles")
+        equal(options.controls[spec[1]], "MHOverlay 1.0.3 - Wilds/Paneles visibles")
         options.click = spec[1]
         callbacks.ui()
         callbacks.save()
@@ -6845,6 +6848,76 @@ test("visible panel controls are grouped, independent and saved without changing
     equal(Config.validate({ x = 777 }).show_monsters, true)
     equal(Config.validate({ show_monsters = false }).show_monsters, false)
     equal(Config.validate({ show_monsters = 1 }), nil)
+end)
+
+test("position sliders follow both screen dimensions and each fine button changes one pixel", function()
+    local options = { display = { x = 1366, y = 768 }, slider_ranges = {} }
+    local callbacks, _, _, saves = bootstrap(options)
+    callbacks.ui()
+    for _, spec in ipairs({
+        { "Posicion X", "x", 1366 }, { "Posicion Y", "y", 768 },
+        { "Combate - Posicion X", "focus_x", 1366 }, { "Combate - Posicion Y", "focus_y", 768 },
+        { "DPS - Posicion X", "dps_x", 1366 }, { "DPS - Posicion Y", "dps_y", 768 },
+        { "Actividades - Posicion X", "activities_x", 1366 },
+        { "Actividades - Posicion Y", "activities_y", 768 },
+        { "Buffs - Posicion X", "buffs_x", 1366 }, { "Buffs - Posicion Y", "buffs_y", 768 },
+        { "Stats - Posicion X", "stats_x", 1366 }, { "Stats - Posicion Y", "stats_y", 768 },
+        { "Mision - Posicion X", "mission_x", 1366 }, { "Mision - Posicion Y", "mission_y", 768 },
+    }) do
+        equal(options.slider_ranges[spec[1]][1], 0)
+        equal(options.slider_ranges[spec[1]][2], spec[3])
+        options.click = "+ 1 px##" .. spec[2]
+        callbacks.ui()
+        callbacks.save()
+        equal(saves[#saves].config[spec[2]], Config.defaults()[spec[2]] + 1)
+        options.click = "- 1 px##" .. spec[2]
+        callbacks.ui()
+        callbacks.save()
+        equal(saves[#saves].config[spec[2]], Config.defaults()[spec[2]])
+        options.click = nil
+    end
+end)
+
+test("position controls preserve off-screen saved values and bound pixel changes", function()
+    local options = { display = { x = 2560, y = 1440 }, slider_ranges = {}, no_small_button = true }
+    local callbacks, _, _, saves = bootstrap(options)
+    options.slider_label, options.slider_value = "DPS - Posicion X", 2300
+    callbacks.ui()
+    options.slider_label = nil
+    options.display.x = 1280
+    callbacks.ui()
+    equal(options.slider_ranges["DPS - Posicion X"][2], 2300)
+    callbacks.save()
+    equal(saves[#saves].config.dps_x, 2300)
+    options.click = "+ 1 px##dps_x"
+    callbacks.ui()
+    callbacks.save()
+    equal(saves[#saves].config.dps_x, 2300)
+    options.click = nil
+    options.slider_label, options.slider_value = "DPS - Posicion X", 0
+    callbacks.ui()
+    options.slider_label = nil
+    options.click = "- 1 px##dps_x"
+    callbacks.ui()
+    callbacks.save()
+    equal(saves[#saves].config.dps_x, 0)
+    equal(options.slider_ranges["DPS - Posicion X"][2], 1280)
+    options.click = "+ 1 px##dps_x"
+    callbacks.ui()
+    callbacks.save()
+    equal(saves[#saves].config.dps_x, 1)
+    options.click = nil
+    options.slider_label, options.slider_value = "DPS - Posicion X", 1280
+    callbacks.ui()
+    options.slider_label = nil
+    options.click = "+ 1 px##dps_x"
+    callbacks.ui()
+    callbacks.save()
+    equal(saves[#saves].config.dps_x, 1280)
+    options.click = nil
+    options.display.x, options.display.y = 0, 0
+    callbacks.ui()
+    equal(options.slider_ranges["DPS - Posicion X"][2], 16384)
 end)
 
 test("hiding monster panel also hides focused demo but preserves other panels and restores it", function()
@@ -6988,7 +7061,8 @@ test("release menu text and every consumable name have English translations", fu
     local content = source:read("*a")
     source:close()
     for _, pattern in ipairs({ '%f[%w]ui%.text%("([^"]+)"', '%f[%w]ui%.button%("([^"]+)"',
-        '%f[%w]ui%.tree_node%("([^"]+)"', 'checkbox%("([^"]+)"', 'slider%("([^"]+)"' }) do
+        '%f[%w]ui%.tree_node%("([^"]+)"', 'checkbox%("([^"]+)"', 'slider%("([^"]+)"',
+        'position%("([^"]+)"' }) do
         for key in content:gmatch(pattern) do
             assert(Locale.known(key), "Missing menu translation: " .. key)
         end

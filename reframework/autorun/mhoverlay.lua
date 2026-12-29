@@ -12,7 +12,7 @@ local Damage = require("mhoverlay/damage")
 local Layouts = require("mhoverlay/layouts")
 local Locale = require("mhoverlay/locale")
 
-local version = "1.0.2"
+local version = "1.0.3"
 local model = Model.new()
 local damage = Damage.new()
 local errors = {}
@@ -299,6 +299,29 @@ local function slider(label, key, min, max, floating)
         settings[key] = value
         dirty = true
     end
+    return changed
+end
+
+local function position(label, key, axis)
+    local display = imgui.get_display_size()
+    local dimension = display and display[axis]
+    local limit = 16384
+    if Model.is_finite(dimension) and dimension >= 1 then
+        limit = math.min(limit, math.floor(dimension))
+    end
+    -- Preserve saved positions outside a smaller viewport until the user edits them.
+    limit = math.max(limit, settings[key])
+    if slider(label, key, 0, limit) then scaled_positions[key] = nil end
+    local button = imgui.small_button or imgui.button
+    if button("- 1 px##" .. key) and settings[key] > 0 then
+        settings[key] = settings[key] - 1
+        scaled_positions[key], dirty = nil, true
+    end
+    if imgui.same_line then imgui.same_line() end
+    if button("+ 1 px##" .. key) and settings[key] < limit then
+        settings[key] = settings[key] + 1
+        scaled_positions[key], dirty = nil, true
+    end
 end
 
 local ui = {}
@@ -381,8 +404,8 @@ re.on_draw_ui(function()
         ui.tree_pop()
     end
     if ui.tree_node("Vista previa de mision") then
-        slider("Mision - Posicion X", "mission_x", 0, 16384)
-        slider("Mision - Posicion Y", "mission_y", 0, 16384)
+        position("Mision - Posicion X", "mission_x", "x")
+        position("Mision - Posicion Y", "mission_y", "y")
         slider("Mision - Ancho", "mission_width", 300, 800)
         slider("Mision - Escala (%)", "mission_size", 50, 150)
         ui.tree_pop()
@@ -405,8 +428,8 @@ re.on_draw_ui(function()
         checkbox("Distribucion horizontal", "horizontal")
         checkbox("Ordenar primero los de menor porcentaje HP", "damaged_first")
         checkbox("Modo compacto", "compact")
-        slider("Posicion X", "x", 0, 16384)
-        slider("Posicion Y", "y", 0, 16384)
+        position("Posicion X", "x", "x")
+        position("Posicion Y", "y", "y")
         slider("Ancho", "width", 200, 800)
         slider("Maximo de monstruos", "max_monsters", 1, 10)
         ui.tree_pop()
@@ -416,14 +439,14 @@ re.on_draw_ui(function()
         checkbox("Ampliar al golpear un monstruo (desmarcado: siempre pequenas)", "auto_focus")
         ui.text(settings.auto_focus and "Modo: pequenas al explorar, grande al golpear en combate."
             or "Modo: siempre ventanitas pequenas, tambien durante el combate.")
-        slider("Combate - Posicion X", "focus_x", 0, 16384)
-        slider("Combate - Posicion Y", "focus_y", 0, 16384)
+        position("Combate - Posicion X", "focus_x", "x")
+        position("Combate - Posicion Y", "focus_y", "y")
         slider("Combate - Ancho", "focus_width", 420, 1600)
         ui.tree_pop()
     end
     if ui.tree_node("Buffs del cazador") then
-        slider("Buffs - Posicion X", "buffs_x", 0, 16384)
-        slider("Buffs - Posicion Y", "buffs_y", 0, 16384)
+        position("Buffs - Posicion X", "buffs_x", "x")
+        position("Buffs - Posicion Y", "buffs_y", "y")
         slider("Buffs - Ancho", "buffs_width", 120, 1200)
         slider("Buffs - Escala (%)", "buffs_size", 50, 150)
         checkbox("Buffs - Mostrar nombres", "buffs_names")
@@ -447,8 +470,8 @@ re.on_draw_ui(function()
         ui.tree_pop()
     end
     if ui.tree_node("Estadisticas del cazador") then
-        slider("Stats - Posicion X", "stats_x", 0, 16384)
-        slider("Stats - Posicion Y", "stats_y", 0, 16384)
+        position("Stats - Posicion X", "stats_x", "x")
+        position("Stats - Posicion Y", "stats_y", "y")
         slider("Stats - Ancho", "stats_width", 260, 1600)
         slider("Stats - Escala (%)", "stats_size", 50, 150)
         ui.text("Ataque/elemento: valores internos, no dano por golpe ni maximo teorico.")
@@ -459,15 +482,15 @@ re.on_draw_ui(function()
         checkbox("Recoleccion de materiales", "activities_collection")
         checkbox("Barco de suministros", "activities_ship")
         checkbox("Raciones disponibles", "activities_rations")
-        slider("Actividades - Posicion X", "activities_x", 0, 16384)
-        slider("Actividades - Posicion Y", "activities_y", 0, 16384)
+        position("Actividades - Posicion X", "activities_x", "x")
+        position("Actividades - Posicion Y", "activities_y", "y")
         slider("Actividades - Ancho", "activities_width", 300, 800)
         ui.tree_pop()
     end
     if ui.tree_node("Medidor de dano / DPS") then
         slider("DPS - Escala (%)", "dps_size", 50, 150)
-        slider("DPS - Posicion X", "dps_x", 0, 16384)
-        slider("DPS - Posicion Y", "dps_y", 0, 16384)
+        position("DPS - Posicion X", "dps_x", "x")
+        position("DPS - Posicion Y", "dps_y", "y")
         slider("DPS - Ancho", "dps_width", 300, 800)
         if ui.button("Reiniciar contadores DPS") then source:reset_damage() end
         ui.tree_pop()
