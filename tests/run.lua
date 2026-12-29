@@ -2015,7 +2015,7 @@ local function install_quest_damage(f, totals)
         ["GetLength(System.Int32)"] = function(_, dimension)
             return dimension == 0 and 4 or 30
         end,
-        ["GetValue(System.Int32,System.Int32)"] = function(_, member, award)
+        Get = function(_, member, award)
             equal(award, 4)
             return object("ace.UnionValue", {}, {
                 get_Float = function() return totals[member] end,
@@ -2108,6 +2108,23 @@ test("invalid synchronized data never becomes a zero and cannot disable other hu
     f.source:retry_features()
     f:poll()
     equal(select(2, f.damage:rows()), 1700)
+end)
+
+test("missing two-dimensional array Get reports remote data unavailable without stopping local DPS", function()
+    local f = damage_fixture()
+    install_quest_damage(f, { local_total = 1000, [1] = 600 })
+    f.shared_awards = object("ace.UnionValue[,]", {}, {
+        ["GetLength(System.Int32)"] = function(_, dimension)
+            return dimension == 0 and 4 or 30
+        end,
+    })
+    f:poll()
+    local rows, total = f.damage:rows()
+    equal(total, 1000)
+    equal(rows[1].name, "Tu cazador")
+    equal(rows[2].estimated, true)
+    assert(f.reports["dano_mision_2000:Cazador remoto"]:find(".Get", 1, true))
+    equal(f.source.feature_failures.dps, nil)
 end)
 
 test("unavailable quest counters explicitly mark observed fallback as not comparable", function()
@@ -3259,7 +3276,7 @@ test("autorun replaces stale owned modules before loading and reports the active
         assert(package.loaded[key] ~= value, key)
         equal(package.loaded[key].stale, nil)
     end
-    assert(table.concat(messages, "\n"):find("Version: 1.0.1 | lector: 1.0.1", 1, true))
+    assert(table.concat(messages, "\n"):find("Version: 1.0.2 | lector: 1.0.2", 1, true))
 end)
 
 test("layouts validate every stored key and reject malformed or excessive profiles", function()
@@ -6665,7 +6682,7 @@ test("monster controls are nested and every section exposes and persists an inde
         { "Mision - Escala (%)", "mission_size", "Vista previa de mision" },
         { "Stats - Escala (%)", "stats_size", "Estadisticas del cazador" },
     }) do
-        equal(options.controls[spec[1]], "MHOverlay 1.0.1 - Wilds/" .. spec[3])
+        equal(options.controls[spec[1]], "MHOverlay 1.0.2 - Wilds/" .. spec[3])
         options.slider_label, options.slider_value = spec[1], 75
         callbacks.ui()
         callbacks.save()
@@ -6799,7 +6816,57 @@ test("release menu has English controls and collapsible diagnostics without expe
     options.closed_tree, options.controls = nil, {}
     callbacks.ui()
     assert(options.controls["Update every N frames"]:find("/Advanced diagnostics", 1, true))
-    assert(table.concat(messages):find("Version: 1.0.1 | reader: 1.0.1", 1, true))
+    assert(table.concat(messages):find("Version: 1.0.2 | reader: 1.0.2", 1, true))
+end)
+
+test("visible panel controls are grouped, independent and saved without changing layouts", function()
+    local options = { language = "es", stats = true, controls = {} }
+    local callbacks, _, _, saves = bootstrap(options)
+    callbacks.ui()
+    for _, spec in ipairs({
+        { "Mostrar panel de monstruos", "show_monsters" },
+        { "Mostrar medidor DPS", "show_dps" },
+        { "Mostrar buffs de consumibles", "show_buffs" },
+        { "Mostrar estadisticas en tiempo real", "show_stats" },
+        { "Mostrar actividades fuera de mision", "show_activities" },
+        { "Mostrar jugadores de la mision seleccionada", "show_mission_preview" },
+    }) do
+        equal(options.controls[spec[1]], "MHOverlay 1.0.2 - Wilds/Paneles visibles")
+        options.click = spec[1]
+        callbacks.ui()
+        callbacks.save()
+        equal(saves[#saves].config[spec[2]], false)
+        equal(saves[#saves].config.x, Config.defaults().x)
+        callbacks.ui()
+        callbacks.save()
+        equal(saves[#saves].config[spec[2]], true)
+        options.click = nil
+    end
+    equal(Config.validate({ x = 777 }).show_monsters, true)
+    equal(Config.validate({ show_monsters = false }).show_monsters, false)
+    equal(Config.validate({ show_monsters = 1 }), nil)
+end)
+
+test("hiding monster panel also hides focused demo but preserves other panels and restores it", function()
+    local options = { language = "es" }
+    local callbacks, _, _, _, texts = bootstrap(options)
+    options.click = "Vista previa DEMO (datos ficticios)"
+    callbacks.ui()
+    options.click = "DEMO: mostrar barra de combate"
+    callbacks.ui()
+    options.click = nil
+    callbacks.frame()
+    assert(table.concat(texts, "\n"):find("DEMO - COMBATE", 1, true))
+    for index = #texts, 1, -1 do texts[index] = nil end
+    options.click = "Mostrar panel de monstruos"
+    callbacks.ui()
+    callbacks.frame()
+    assert(not table.concat(texts, "\n"):find("DEMO - COMBATE", 1, true))
+    assert(table.concat(texts, "\n"):find("DMG", 1, true))
+    for index = #texts, 1, -1 do texts[index] = nil end
+    callbacks.ui()
+    callbacks.frame()
+    assert(table.concat(texts, "\n"):find("DEMO - COMBATE", 1, true))
 end)
 
 test("language selector applies immediately persists and never resets user geometry or live values", function()

@@ -1,6 +1,6 @@
 local Wilds = {}
 Wilds.__index = Wilds
-Wilds.version = "1.0.1"
+Wilds.version = "1.0.2"
 
 local Model = require("mhoverlay/model")
 local Portraits = require("mhoverlay/portraits")
@@ -855,7 +855,7 @@ function Wilds:read_quest_damage(param, context, is_self)
         integer(call(awards, "GetLength(System.Int32)", 1), "Columnas de premios", 5, 128)
         local index = integer(get(context, "get_StableQuestMemberIndex"),
             "StableQuestMemberIndex", 0, count - 1)
-        value = call(awards, "GetValue(System.Int32,System.Int32)", index, 4)
+        value = call(awards, "Get", index, 4)
     end
     if not value then error("Premio de dano de mision no disponible", 0) end
     local amount = get(value, "get_Float")

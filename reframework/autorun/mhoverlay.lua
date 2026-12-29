@@ -12,7 +12,7 @@ local Damage = require("mhoverlay/damage")
 local Layouts = require("mhoverlay/layouts")
 local Locale = require("mhoverlay/locale")
 
-local version = "1.0.1"
+local version = "1.0.2"
 local model = Model.new()
 local damage = Damage.new()
 local errors = {}
@@ -165,7 +165,7 @@ re.on_frame(function()
     elseif next(errors) then
         status = tr("MHOverlay: error; abre Script Generated UI")
     end
-    if not render_failed then
+    if settings.show_monsters and not render_failed then
         local focused = not preview and settings.auto_focus and source.focus_combat and model:focused()
         if preview and preview_focus then
             focused = rows[1]
@@ -318,6 +318,15 @@ re.on_draw_ui(function()
         dirty = true
     end
     checkbox("Activar overlay", "enabled")
+    if ui.tree_node("Paneles visibles") then
+        checkbox("Mostrar panel de monstruos", "show_monsters")
+        checkbox("Mostrar medidor DPS", "show_dps")
+        checkbox("Mostrar buffs de consumibles", "show_buffs")
+        checkbox("Mostrar estadisticas en tiempo real", "show_stats")
+        checkbox("Mostrar actividades fuera de mision", "show_activities")
+        checkbox("Mostrar jugadores de la mision seleccionada", "show_mission_preview")
+        ui.tree_pop()
+    end
     if config_valid then
         if ui.button("Guardar ajustes") then
             save()
@@ -372,7 +381,6 @@ re.on_draw_ui(function()
         ui.tree_pop()
     end
     if ui.tree_node("Vista previa de mision") then
-        checkbox("Mostrar jugadores de la mision seleccionada", "show_mission_preview")
         slider("Mision - Posicion X", "mission_x", 0, 16384)
         slider("Mision - Posicion Y", "mission_y", 0, 16384)
         slider("Mision - Ancho", "mission_width", 300, 800)
@@ -414,7 +422,6 @@ re.on_draw_ui(function()
         ui.tree_pop()
     end
     if ui.tree_node("Buffs del cazador") then
-        checkbox("Mostrar buffs de consumibles", "show_buffs")
         slider("Buffs - Posicion X", "buffs_x", 0, 16384)
         slider("Buffs - Posicion Y", "buffs_y", 0, 16384)
         slider("Buffs - Ancho", "buffs_width", 120, 1200)
@@ -440,7 +447,6 @@ re.on_draw_ui(function()
         ui.tree_pop()
     end
     if ui.tree_node("Estadisticas del cazador") then
-        checkbox("Mostrar estadisticas en tiempo real", "show_stats")
         slider("Stats - Posicion X", "stats_x", 0, 16384)
         slider("Stats - Posicion Y", "stats_y", 0, 16384)
         slider("Stats - Ancho", "stats_width", 260, 1600)
@@ -450,7 +456,6 @@ re.on_draw_ui(function()
     end
     if ui.tree_node("Actividades del poblado") then
         slider("Actividades - Escala (%)", "activities_size", 50, 150)
-        checkbox("Mostrar actividades fuera de mision", "show_activities")
         checkbox("Recoleccion de materiales", "activities_collection")
         checkbox("Barco de suministros", "activities_ship")
         checkbox("Raciones disponibles", "activities_rations")
@@ -461,7 +466,6 @@ re.on_draw_ui(function()
     end
     if ui.tree_node("Medidor de dano / DPS") then
         slider("DPS - Escala (%)", "dps_size", 50, 150)
-        checkbox("Mostrar medidor DPS", "show_dps")
         slider("DPS - Posicion X", "dps_x", 0, 16384)
         slider("DPS - Posicion Y", "dps_y", 0, 16384)
         slider("DPS - Ancho", "dps_width", 300, 800)

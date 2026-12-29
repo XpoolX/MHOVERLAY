@@ -16,6 +16,7 @@ local defaults = {
     activities_size = 100,
     max_monsters = 3,
     sample_frames = 6,
+    show_monsters = true,
     show_dead = false,
     show_status = false,
     show_monster_icons = true,

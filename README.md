@@ -1,9 +1,9 @@
-# MHOverlay 1.0.1
+# MHOverlay 1.0.2
 
 **An in-game Monster Hunter Wilds overlay with monster HP, damage/DPS, consumable
 buffs, live hunter stats, and customizable panels.**
 
-[Download the DPS test release](https://github.com/XpoolX/MHOVERLAY/releases/tag/v1.0.1)
+[Download the DPS test release](https://github.com/XpoolX/MHOVERLAY/releases/tag/v1.0.2)
 | [Latest stable release](https://github.com/XpoolX/MHOVERLAY/releases/latest)
 | [Report an issue](https://github.com/XpoolX/MHOVERLAY/issues)
 
@@ -55,7 +55,7 @@ character's attack, defense, buffs, or damage.
    ```
 
 5. Launch the game and open **REFramework > Script Generated UI >
-   MHOverlay 1.0.1 - Wilds**.
+   MHOverlay 1.0.2 - Wilds**.
 6. Choose your language, enable the panels you want, and adjust their positions,
    widths, scales, and background opacity. Select **Save settings**.
 7. Optionally use **Preview and help > DEMO preview** to arrange the HUD.
@@ -85,6 +85,9 @@ other mods' files.
 | Quest preview | Available players, hunter ranks, targets, faint limit, and time limit for the highlighted quest listing |
 
 - Independent visibility, position, width, and scale for each panel.
+- Use **Visible panels / Paneles visibles** to turn monster cards (including the
+  focused monster), damage/DPS, buffs, stats, activities, and quest preview on
+  or off independently. Disabling the DPS meter clears its current local data.
 - Global scale, background opacity, compact layouts, and sampling frequency.
 - Automatically saved/restored layouts per game resolution.
 - Hiding during supported loading screens, maps, full-screen menus, and NPC
@@ -129,8 +132,8 @@ applied to the current hunter values, not a theoretical maximum attack.
 ### Compatibility and limitations
 
 Core overlay behavior has been confirmed under macOS with Wine/NotProton, but
-not every feature or SDK field has been verified in-game. Version 1.0 is a
-packaged release, not a guarantee of compatibility with every game update,
+not every feature or SDK field has been verified in-game. This test release is
+not a guarantee of compatibility with every game update,
 REFramework build, or Wine configuration.
 
 Quest hunter damage uses the game's local/shared quest award totals, including
@@ -214,10 +217,14 @@ adicionales. REFramework debe funcionar primero en tu instalacion de
 Wine/NotProton.
 
 Con el juego cerrado, extrae el ZIP y copia `reframework` junto a
-`MonsterHunterWilds.exe`. Entra en **Script Generated UI > MHOverlay 1.0 - Wilds**
+`MonsterHunterWilds.exe`. Entra en **Script Generated UI > MHOverlay 1.0.2 - Wilds**
 y selecciona **Language / Idioma > Espanol**. Ajusta cada panel y pulsa
 **Guardar ajustes**. Al actualizar, reemplaza el script y la carpeta de modulos,
 pero conserva `reframework/data`.
+
+En **Paneles visibles** puedes activar o desactivar cada ventana. Desactivar el
+medidor DPS borra sus datos locales actuales; los totales sincronizados del
+juego vuelven a leerse al activarlo durante la misma mision.
 
 El menu agrupa monstruos, combate, buffs, estadisticas, actividades y vista previa
 de misiones. La ayuda y el diagnostico quedan plegados. El cambio de idioma es
